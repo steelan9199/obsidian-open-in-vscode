@@ -216,9 +216,8 @@ export default class OpenInVSCodePlugin extends Plugin {
    */
   async openFromUri(params: ObsidianProtocolData): Promise<void> {
     const rawPath = params.file ?? params.path ?? "";
-    const file = rawPath
-      ? this.app.vault.getAbstractFileByPath(normalizePath(rawPath))
-      : null;
+    const notePath = normalizePath(rawPath);
+    const file = rawPath ? await this.resolveNoteFile(notePath) : null;
 
     if (!(file instanceof TFile)) {
       new Notice(`Open in VSCode: "${rawPath}" is not in this vault.`);
@@ -247,6 +246,27 @@ export default class OpenInVSCodePlugin extends Plugin {
     editor.scrollIntoView({ from: position, to: position }, true);
     editor.focus();
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  /**
+   * The VS Code side may create a file inside the vault (a symlink under
+   * external-notes-temp/) and open the URI immediately, before the vault
+   * index has picked the new file up. Poll briefly instead of failing on
+   * the first lookup; give up right away when nothing is on disk either.
+   */
+  async resolveNoteFile(path: string, timeoutMs = 3000): Promise<TFile | null> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) return file;
+      if (Date.now() >= deadline) return null;
+      try {
+        if (!(await this.app.vault.adapter.exists(path))) return null;
+      } catch {
+        return null;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 
   vaultPath(): string {
