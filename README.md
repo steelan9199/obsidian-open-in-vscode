@@ -11,7 +11,7 @@ Open the current Obsidian note in VS Code with one command: open the active file
 - Open the **current file** in VS Code, landing on the same line and column as your Obsidian cursor
 - Open the **entire vault folder** in VS Code
 - The other direction: let VS Code open a note here on the **same line and column** through `obsidian://open-in-vscode` — works for files inside the vault and for files outside it
-- Available from the command palette, the file explorer context menu, the editor context menu and a ribbon icon
+- The current-file command is available from the command palette, the file explorer context menu, the editor context menu and a ribbon icon; the vault-folder command is run from the command palette or a hotkey you assign
 - Detects the editor automatically on Windows, macOS and Linux
 - The editor executable can be overridden, so `cursor`, `trae`, `zed` and `windsurf` work too
 
@@ -50,14 +50,28 @@ Download `main.js` and `manifest.json` from the [latest release](https://github.
 
 ## Usage
 
-Assign hotkeys in Settings → Hotkeys by searching for `VSCode`. Binding the first one to something like `Ctrl+Shift+E` is recommended.
+### Open the current file
 
-| Command | Description |
-| --- | --- |
-| Open in VSCode: Open the current file | Opens the active note at the cursor position |
-| Open in VSCode: Open the vault folder | Opens the whole vault as a folder |
+1. Open a note in Obsidian.
+2. Trigger **Open in VSCode: Open the current file** in any of these ways:
+   - Command palette: `Ctrl+P` (macOS `Cmd+P`), type `Open in VSCode`, pick **Open in VSCode: Open the current file**
+   - Ribbon: click the file-code icon on the left sidebar
+   - Editor: right-click in the note and choose **Open in VS Code**
+   - File explorer: right-click a note and choose **Open in VS Code**
+3. VS Code opens the file at the same line and column as the Obsidian cursor. Entries that have an editor (command palette, editor menu, ribbon) pass the cursor; the file explorer menu has no cursor to read and opens the plain file.
 
-Cursor jumping needs an editor to read the cursor from, so it applies when you run the command with a note open, or use the editor context menu or the ribbon icon. Opening from the file explorer has no cursor to read and just opens the file.
+### Open the whole vault folder
+
+1. Open the command palette: `Ctrl+P` (macOS `Cmd+P`).
+2. Type `Open in VSCode` and pick **Open in VSCode: Open the vault folder**.
+3. VS Code opens the vault folder as a workspace.
+
+This command only exists in the command palette — there is no ribbon icon or context menu item for it. To make it quicker, open **Settings → Hotkeys**, search for `Open the vault folder` and assign a shortcut. Note that opening a vault as a workspace is heavier than opening one file: VS Code watches the whole vault, scans git and activates workspace extensions.
+
+| Command | Where | Description |
+| --- | --- | --- |
+| Open in VSCode: Open the current file | Command palette, ribbon icon, editor menu, file explorer menu | Opens the active note at the cursor position |
+| Open in VSCode: Open the vault folder | Command palette, or a hotkey you assign | Opens the whole vault as a folder |
 
 ### Opening a note from VS Code (URI handler)
 
@@ -209,7 +223,7 @@ MIT
 - 在 VS Code 中打开**当前文件**，并直接定位到 Obsidian 光标所在的行和列
 - 用 VS Code 打开**整个库文件夹**
 - 反方向：让 VS Code 通过 `obsidian://open-in-vscode` 在 Obsidian 里打开笔记并落到**同一行同一列**，库内和库外的文件都支持
-- 命令面板、文件树右键菜单、编辑器右键菜单、左侧栏图标均可触发
+- 打开当前文件：命令面板、左侧栏图标、编辑器右键菜单、文件树右键菜单；打开整个库文件夹：命令面板或自己绑的快捷键
 - 自动探测本机编辑器路径（Windows / macOS / Linux）
 - 命令行路径可自定义，填 `cursor` / `trae` / `zed` / `windsurf` 就能换成别的编辑器
 
@@ -243,14 +257,28 @@ MIT
 
 ### 使用
 
-设置 → 快捷键 搜索 `VSCode`，建议给第一条命令绑快捷键（例如 `Ctrl+Shift+E`）。
+#### 打开当前文件
 
-| 命令 | 说明 |
-| --- | --- |
-| 打开当前文件 | 用 VS Code 打开当前激活的笔记，并定位到光标位置 |
-| 打开整个库文件夹 | 以文件夹方式打开整个库 |
+1. 在 Obsidian 里打开一篇笔记
+2. 任选一种方式触发 **Open in VSCode: Open the current file**：
+   - 命令面板：按 `Ctrl+P`（macOS 按 `Cmd+P`），输入 `Open in VSCode`，选 **Open in VSCode: Open the current file**
+   - 左侧栏：点击 file-code 图标
+   - 编辑器：在笔记里右键，选 **Open in VS Code**
+   - 文件树：右键某篇笔记，选 **Open in VS Code**
+3. VS Code 打开该文件，并落在与 Obsidian 光标相同的行列。有编辑器的入口（命令面板、编辑器右键、左侧栏）会带上光标；文件树右键读不到光标，只打开文件。
 
-光标定位需要有编辑器才能读到光标，所以在打开笔记的状态下执行命令、或在编辑器右键菜单 / 左侧栏图标触发时生效；从文件树右键打开时不带光标，只打开文件。
+#### 打开整个库文件夹
+
+1. 按 `Ctrl+P`（macOS 按 `Cmd+P`）打开命令面板
+2. 输入 `Open in VSCode`，选中 **Open in VSCode: Open the vault folder**
+3. VS Code 会把整个库作为工作区打开
+
+这条命令只在命令面板里有，没有对应的左侧栏图标或右键菜单。想更快触发，可以到 **设置 → 快捷键** 搜 `Open the vault folder` 给它绑一个组合键。注意：以工作区方式打开整个库比打开单个文件更重，VS Code 会监听全库、扫描 Git、激活依赖工作区的扩展。
+
+| 命令 | 入口 | 说明 |
+| --- | --- | --- |
+| Open in VSCode: Open the current file | 命令面板、左侧栏图标、编辑器右键菜单、文件树右键菜单 | 用 VS Code 打开当前激活的笔记，并定位到光标位置 |
+| Open in VSCode: Open the vault folder | 命令面板，或自己绑的快捷键 | 以文件夹方式打开整个库 |
 
 ### 从 VS Code 打开笔记（URI 处理器）
 
