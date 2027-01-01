@@ -1,8 +1,14 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
+import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
 import { exec, spawn } from "child_process";
 import * as nodePath from "path";
 import * as fs from "fs";
 import * as os from "os";
+
+/** A 1-based line/column pair, the form the editor CLI expects. */
+interface CursorPosition {
+  line: number;
+  column: number;
+}
 
 interface OpenInVSCodeSettings {
   executable: string;
@@ -129,7 +135,7 @@ export default class OpenInVSCodePlugin extends Plugin {
       checkCallback: (checking: boolean) => {
         const file = this.app.workspace.getActiveFile();
         if (!file) return false;
-        if (!checking) void this.launch(this.absPath(file));
+        if (!checking) void this.launch(this.absPath(file), this.activeCursor());
         return true;
       },
     });
@@ -153,14 +159,14 @@ export default class OpenInVSCodePlugin extends Plugin {
     );
 
     this.registerEvent(
-      this.app.workspace.on("editor-menu", (menu, _editor, view) => {
+      this.app.workspace.on("editor-menu", (menu, editor, view) => {
         const file = view?.file;
         if (!file) return;
         menu.addItem((item) =>
           item
             .setTitle("Open in VS Code")
             .setIcon("file-code")
-            .onClick(() => void this.launch(this.absPath(file)))
+            .onClick(() => void this.launch(this.absPath(file), this.cursorOf(editor)))
         );
       })
     );
@@ -171,7 +177,7 @@ export default class OpenInVSCodePlugin extends Plugin {
         new Notice("No active file.");
         return;
       }
-      void this.launch(this.absPath(file));
+      void this.launch(this.absPath(file), this.activeCursor());
     });
 
     this.addSettingTab(new OpenInVSCodeSettingTab(this.app, this));
@@ -184,6 +190,23 @@ export default class OpenInVSCodePlugin extends Plugin {
 
   absPath(file: TFile): string {
     return nodePath.join(this.vaultPath(), file.path);
+  }
+
+  /**
+   * Converts an Obsidian cursor (0-based line and column) into the 1-based
+   * pair the editor CLI expects after the `:line:column` suffix.
+   * Returns undefined when there is no editor, so callers fall back to
+   * opening the file without a position.
+   */
+  cursorOf(editor?: Editor | null): CursorPosition | undefined {
+    if (!editor) return undefined;
+    const cursor = editor.getCursor();
+    return { line: cursor.line + 1, column: cursor.ch + 1 };
+  }
+
+  /** Cursor of the active markdown editor, if one is focused. */
+  activeCursor(): CursorPosition | undefined {
+    return this.cursorOf(this.app.workspace.activeEditor?.editor);
   }
 
   /** What the user configured, before any CLI entry point correction. */
@@ -238,10 +261,15 @@ export default class OpenInVSCodePlugin extends Plugin {
     });
   }
 
-  async launch(target: string): Promise<void> {
+  async launch(target: string, cursor?: CursorPosition): Promise<void> {
     const args: string[] = [];
     if (this.settings.reuseWindow) args.push("-r");
-    args.push(target);
+    if (cursor) {
+      // -g takes one argument: the path with an optional :line:column suffix.
+      args.push("-g", `${target}:${cursor.line}:${cursor.column}`);
+    } else {
+      args.push(target);
+    }
 
     // Resolve to a concrete file before spawning. A bare command name cannot
     // be spawned reliably from Obsidian: the Electron process hands the shell
@@ -418,7 +446,7 @@ class OpenInVSCodeSettingTab extends PluginSettingTab {
             : `Using:\n${resolved}\n\nOpening the active note...`;
 
           new Notice(note, 10000);
-          await this.plugin.launch(this.plugin.absPath(file));
+          await this.plugin.launch(this.plugin.absPath(file), this.plugin.activeCursor());
         })
       );
 

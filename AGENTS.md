@@ -107,7 +107,9 @@ cp main.js manifest.json "<你的库路径>/.obsidian/plugins/open-in-vscode/"
 | `open-current-file` | Open the current file | 打开当前激活文件 |
 | `open-vault-folder` | Open the vault folder | 以文件夹方式打开整个库 |
 
-曾经还有一条 `open-current-file-at-cursor`（传 `-g 文件:行:列` 定位到光标处），2.0.0 已删除：**不要再加回来**。实测在 Windows 上不可靠 —— 定位依赖 CLI 入口对 `-g` 的完整支持，而很多编辑器的 `bin\*.cmd` 在复用窗口场景下不生效，用户点了没反应。
+2.1.0 起，「打开当前文件」的所有入口都会顺带把光标位置传给编辑器：拿得到编辑器光标就拼 `-g "文件:行:列"`（行、列都是 1-based，Obsidian 的 `editor.getCursor()` 是 0-based，要 +1），拿不到（比如在文件树右键、当前视图不是 Markdown 编辑器）就退回只传文件路径。
+
+背景：1.x 曾有一条独立的 `open-current-file-at-cursor` 命令，2.0.0 删掉了，当时记录的理由是实测 Windows 上 `bin\*.cmd` 在复用窗口场景下 `-g` 不一定生效、点了没反应。2.1.0 按维护者决定把行列参数并回主流程（见 issue #2），所以不要再单独加回那条命令；如果以后旧问题复现，优先考虑给光标定位加一个可关的设置开关，而不是直接删。
 
 **两个右键菜单**：`file-menu`（文件树）和 `editor-menu`（编辑器内），都只对 `TFile` 生效。
 
@@ -120,7 +122,9 @@ vaultPath(): string          // 返回库在磁盘上的绝对路径
 absPath(file: TFile): string // 库路径 + 文件相对路径
 rawExecutable(): string      // 用户配置的值，未经 CLI 入口纠正
 executable(): string         // 实际要启动的值，已过 normalizeExecutable 纠正
-launch(target): void       // 拼命令行并 spawn，detached + unref
+cursorOf(editor): CursorPosition | undefined  // Obsidian 0-based 光标 → 1-based 行列
+activeCursor(): CursorPosition | undefined    // 当前 Markdown 编辑器的光标，没有则为 undefined
+launch(target, cursor?): void       // 拼命令行并 spawn，detached + unref；有 cursor 时传 -g
 verifyExecutable(exe): Promise<string | null>  // 解析配置值实际指向哪
 ```
 
@@ -132,9 +136,10 @@ verifyExecutable(exe): Promise<string | null>  // 解析配置值实际指向哪
 
 ```
 "D:\...\code.cmd" -r "F:\vault\note.md"
+"D:\...\code.cmd" -r -g "F:\vault\note.md:12:3"
 ```
 
-其中 `-r` 来自 `reuseWindow` 设置。插件不再传 `-g`：定位到光标行的命令已在 2.0.0 删除，不要恢复。
+第一行是拿不到光标时的形态（`-r` 来自 `reuseWindow` 设置）；第二行是拿到光标时的形态，`-g` 只吃紧跟其后的一个参数，所以 `文件:行:列` 拼成一个字符串再整体加引号。路径里带空格、盘符冒号都没问题，VS Code 从末尾解析 `:行:列`。
 
 ## 六、常见改动的代码骨架
 

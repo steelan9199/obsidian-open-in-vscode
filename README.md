@@ -8,7 +8,7 @@ Open the current Obsidian note in VS Code with one command: open the active file
 
 ## Features
 
-- Open the **current file** in VS Code
+- Open the **current file** in VS Code, landing on the same line and column as your Obsidian cursor
 - Open the **entire vault folder** in VS Code
 - Available from the command palette, the file explorer context menu, the editor context menu and a ribbon icon
 - Detects the editor automatically on Windows, macOS and Linux
@@ -20,7 +20,7 @@ Every command in this plugin ends in the same four steps. Only the target that g
 
 1. **Work out the target** — the absolute path of the active note, or the vault folder. Obsidian stores note paths relative to the vault, so the plugin prefixes them with the vault's path on disk.
 2. **Work out which editor to run** — the interesting part, broken down below.
-3. **Build the command line** — `<editor> [-r] <target> [extra arguments]`. `-r` reuses an already open window.
+3. **Build the command line** — `<editor> [-r] <target> [extra arguments]`. `-r` reuses an already open window. When the cursor position is known, the target becomes `-g "<file>:<line>:<column>"` instead of a bare path, so the editor jumps straight to the cursor. Note that line and column are 1-based; Obsidian counts from 0, so the plugin adds one to each.
 4. **Start it and let go** — the editor is launched detached, so Obsidian does not wait for it and stays responsive while the editor opens.
 
 ### How the editor is picked
@@ -53,8 +53,10 @@ Assign hotkeys in Settings → Hotkeys by searching for `VSCode`. Binding the fi
 
 | Command | Description |
 | --- | --- |
-| Open in VSCode: Open the current file | Opens the active note |
+| Open in VSCode: Open the current file | Opens the active note at the cursor position |
 | Open in VSCode: Open the vault folder | Opens the whole vault as a folder |
+
+Cursor jumping needs an editor to read the cursor from, so it applies when you run the command with a note open, or use the editor context menu or the ribbon icon. Opening from the file explorer has no cursor to read and just opens the file.
 
 ## Settings
 
@@ -187,7 +189,7 @@ MIT
 
 ### 功能
 
-- 在 VS Code 中打开**当前文件**
+- 在 VS Code 中打开**当前文件**，并直接定位到 Obsidian 光标所在的行和列
 - 用 VS Code 打开**整个库文件夹**
 - 命令面板、文件树右键菜单、编辑器右键菜单、左侧栏图标均可触发
 - 自动探测本机编辑器路径（Windows / macOS / Linux）
@@ -199,7 +201,7 @@ MIT
 
 1. **确定目标** —— 当前笔记的绝对路径，或者整个库文件夹路径。Obsidian 里的笔记路径是相对库的，所以插件会拼上库在磁盘上的真实路径。
 2. **确定用哪个编辑器打开** —— 关键一步，下面单独展开。
-3. **拼命令行** —— `<编辑器> [-r] <目标> [附加参数]`。`-r` 复用已打开的窗口。
+3. **拼命令行** —— `<编辑器> [-r] <目标> [附加参数]`。`-r` 复用已打开的窗口。拿得到光标位置时，目标会变成 `-g "<文件>:<行>:<列>"` 而不是裸路径，编辑器打开后直接跳到光标处。注意行列是 1-based，Obsidian 从 0 开始数，所以插件各加了 1。
 4. **启动并放手** —— 编辑器以独立进程启动，Obsidian 不等它，界面不会卡住。
 
 ### 编辑器是怎么选出来的
@@ -227,8 +229,10 @@ MIT
 
 | 命令 | 说明 |
 | --- | --- |
-| 打开当前文件 | 用 VS Code 打开当前激活的笔记 |
+| 打开当前文件 | 用 VS Code 打开当前激活的笔记，并定位到光标位置 |
 | 打开整个库文件夹 | 以文件夹方式打开整个库 |
+
+光标定位需要有编辑器才能读到光标，所以在打开笔记的状态下执行命令、或在编辑器右键菜单 / 左侧栏图标触发时生效；从文件树右键打开时不带光标，只打开文件。
 
 ### 配置
 
