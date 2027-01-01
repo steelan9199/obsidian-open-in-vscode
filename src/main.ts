@@ -305,11 +305,10 @@ export default class OpenInVSCodePlugin extends Plugin {
 
   /**
    * Obsidian represents files outside the vault as TExternalFile, which
-   * extends TFile; folders have no `extension`, so that is our filter.
+   * extends TFile, so a plain instanceof covers both kinds of note.
    */
   asNoteFile(abstract: TAbstractFile | null): TFile | null {
-    if (!abstract || !("extension" in abstract)) return null;
-    return abstract as TFile;
+    return abstract instanceof TFile ? abstract : null;
   }
 
   /**
@@ -328,7 +327,7 @@ export default class OpenInVSCodePlugin extends Plugin {
       } catch {
         return null;
       }
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
   }
 
@@ -449,9 +448,9 @@ export default class OpenInVSCodePlugin extends Plugin {
       .join(" ");
 
     if (this.settings.debug) {
-      console.log("[open-in-vscode] executable =", exe);
-      console.log("[open-in-vscode] commandLine =", commandLine);
-      console.log("[open-in-vscode] platform =", process.platform);
+      console.debug("[open-in-vscode] executable =", exe);
+      console.debug("[open-in-vscode] commandLine =", commandLine);
+      console.debug("[open-in-vscode] platform =", process.platform);
     }
 
     let child;
@@ -476,7 +475,7 @@ export default class OpenInVSCodePlugin extends Plugin {
 
     if (this.settings.debug) {
       child.on("exit", (code) => {
-        console.log("[open-in-vscode] child exited with code", code);
+        console.debug("[open-in-vscode] child exited with code", code);
         if (code !== 0) {
           new Notice(
             `Editor exited with code ${code}. On Windows 9009 usually means the executable could not be found.`,

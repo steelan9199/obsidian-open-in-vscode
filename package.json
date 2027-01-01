@@ -1,6 +1,6 @@
 {
   "name": "obsidian-open-in-vscode",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Open the current Obsidian note in VS Code.",
   "main": "main.js",
   "scripts": {
@@ -18,7 +18,7 @@
     "@types/node": "^22.10.2",
     "builtin-modules": "^4.0.0",
     "esbuild": "^0.24.2",
-    "obsidian": "^1.13.1",
+    "obsidian": "^1.16.0",
     "typescript": "^5.7.2"
   }
 }

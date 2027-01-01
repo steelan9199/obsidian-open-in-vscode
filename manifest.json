@@ -1,8 +1,8 @@
 {
   "id": "open-in-vscode",
   "name": "Open in VSCode",
-  "version": "2.3.0",
-  "minAppVersion": "1.4.0",
+  "version": "2.3.1",
+  "minAppVersion": "1.16.2",
   "description": "Open the current note in VS Code, jump to the cursor line, or open the entire vault as a folder.",
   "author": "steelan9199",
   "authorUrl": "https://github.com/steelan9199",

@@ -87,7 +87,7 @@ obsidian://open-in-vscode?vault=<vault name>&file=<absolute path>&line=<line>&co
 | `file` | Absolute path of the file, URL-encoded (a vault-relative path also works). Do **not** rename this to `path`: when a link has `path`, Obsidian's router treats it as "the file must live in some vault" and ignores `vault`, so external files fail with **Vault not found** |
 | `line`, `col` | Optional 1-based cursor position. Missing or invalid values fall back to line 1, column 1; out-of-range values are clamped to the note |
 
-What it does: if the path is inside the vault, the indexed note is opened; if it is outside, Obsidian's external file view is used (requires Obsidian 1.14 or newer), so no copy or symlink is created in the vault and the file does not show up in search or the graph. The note opens in the active tab, reading view is switched to editing mode (reading view has no cursor to place), the cursor moves there and scrolls into view, and the window is focused. If the file cannot be found, a notice tells you instead. The handler only exists while this plugin is installed and enabled in that vault; without it the link does nothing.
+What it does: if the path is inside the vault, the indexed note is opened; if it is outside, Obsidian's external file view is used, so no copy or symlink is created in the vault and the file does not show up in search or the graph. The plugin as a whole requires Obsidian 1.16.2 or newer. The note opens in the active tab, reading view is switched to editing mode (reading view has no cursor to place), the cursor moves there and scrolls into view, and the window is focused. If the file cannot be found, a notice tells you instead. The handler only exists while this plugin is installed and enabled in that vault; without it the link does nothing.
 
 ## Settings
 
@@ -294,7 +294,7 @@ obsidian://open-in-vscode?vault=<库名>&file=<文件绝对路径>&line=<行>&co
 | `file` | 文件绝对路径，需要 URL 编码；库内相对路径也接受。**不要改成 `path`**：链接里一带 `path`，Obsidian 的路由就只按「文件属于哪个库」处理并忽略 `vault`，库外文件必然报 **Vault not found** |
 | `line`、`col` | 可选的 1-based 光标位置。缺失或非法按第 1 行第 1 列处理，超出范围会被夹到笔记范围内 |
 
-具体行为：路径在库内就走库索引打开对应笔记；在库外则使用 Obsidian 的外部文件视图（需要 Obsidian 1.14 及以上），不会在库里建副本或软链，也不会出现在搜索和图谱里。笔记在当前标签页打开，阅读视图会先切回编辑模式（阅读视图没有光标可放），把光标移过去、滚动到可见并聚焦窗口。找不到文件时弹提示。这个处理器只在插件于该库中安装并启用时存在，没装时该链接不会有任何反应。
+具体行为：路径在库内就走库索引打开对应笔记；在库外则使用 Obsidian 的外部文件视图，不会在库里建副本或软链，也不会出现在搜索和图谱里。插件整体要求 Obsidian 1.16.2 及以上。笔记在当前标签页打开，阅读视图会先切回编辑模式（阅读视图没有光标可放），把光标移过去、滚动到可见并聚焦窗口。找不到文件时弹提示。这个处理器只在插件于该库中安装并启用时存在，没装时该链接不会有任何反应。
 
 ### 配置
 
