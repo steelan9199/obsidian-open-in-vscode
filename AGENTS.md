@@ -115,17 +115,32 @@ cp main.js manifest.json "<你的库路径>/.obsidian/plugins/open-in-vscode/"
 
 **一个侧边栏图标**：ribbon icon，图标名 `file-code`。
 
-**一个 URI 协议处理器**（`registerObsidianProtocolHandler`）：action 是 `open-in-vscode`，完整链接形如 `obsidian://open-in-vscode?vault=<库名>&file=<库内相对路径>&line=<行>&col=<列>`，由配套的 VS Code 扩展 `markdown-open-typora-obsidian` 调用，把光标位置从 VS Code 带回 Obsidian。处理逻辑在 `openFromUri()`。
+**一个 URI 协议处理器**（`registerObsidianProtocolHandler`）：action 是 `open-in-vscode`，完整链接形如 `obsidian://open-in-vscode?vault=<库名>&file=<文件绝对路径>&line=<行>&col=<列>`，由配套的 VS Code 扩展 `markdown-open-typora-obsidian` 调用，把文件与光标位置从 VS Code 带回 Obsidian。处理逻辑在 `openFromUri()`。
+
+路由注意：Obsidian 主进程收到 `obsidian://` 链接时，**只要查询串里有 `path`，就只按「哪个库包含该路径」找库并忽略 `vault`**，库外文件必然弹 `Vault not found`；没有 `path` 时才按 `vault` 路由（也没有 `vault` 则落到当前库）。所以外部调用必须用 `vault` + `file`，`path` 只保留给插件兼容（`file` 是同一参数的别名，插件里 `params.path ?? params.file`）。
 
 注意：Obsidian 交给回调的 `params` 已经 URL 解码，不要再 `decodeURIComponent`；`line` / `col` 是 1-based，转成 Obsidian 的 0-based 后再夹到合法范围；阅读视图没有光标，要先 `setViewState` 把 `mode` 设成 `source` 再 `setCursor` + `scrollIntoView` + `focus`。
 
-查找文件要走 `resolveNoteFile()` 而不是直接 `getAbstractFileByPath()`：VS Code 侧可能刚在 `external-notes-temp/` 里新建软链就立刻打开 URI，库索引还没跟上，直接查会误报 not in this vault。它会先看磁盘上是否存在（`adapter.exists`），存在就最多轮询 3 秒等索引，不存在立刻放弃。
+路径解析在 `resolveUriFile()`，库内库外都支持：
+
+- `file:<绝对路径>`：已经是 Obsidian 外部文件形式，直接查
+- 绝对路径且在库内（`vaultRelativePath()` 用 `adapter.getBasePath()` + `path.relative` 判断）：转成库内相对路径
+- 绝对路径且在库外：查 `"file:" + 正斜杠绝对路径`（盘符大小写、反斜杠、空格、中文都实测可查），返回 `TExternalFile`。这是 Obsidian 1.14+ 的原生外部文件，不需要复制或软链进库，也不会出现在 `getFiles()` / `getAllLoadedFiles()` 里
+- 其它：按库内相对路径处理
+
+库内文件走 `resolveNoteFile()` 轮询：VS Code 侧可能刚保存新文件就立刻打开 URI，库索引还没跟上。它会先看磁盘上是否存在（`adapter.exists`），存在就最多轮询 3 秒等索引，不存在立刻放弃。库外文件用 `getAbstractFileByPath("file:...")` 按需返回 TExternalFile，不需要轮询；文件不存在时返回 `null`，由 `openFromUri()` 弹 Notice。
+
+`absPath()` 对 `TExternalFile` 必须用 `getRealPath()`：它的 `file.path` 是 `file:D:/...` 形式，直接拼到库路径上会得到错误路径。
 
 ### 核心方法
 
 ```ts
 vaultPath(): string          // 返回库在磁盘上的绝对路径
-absPath(file: TFile): string // 库路径 + 文件相对路径
+absPath(file: TFile): string // TExternalFile 用 getRealPath()，库内文件 = 库路径 + 相对路径
+vaultRelativePath(target): string | null   // 绝对路径在库内则返回相对路径，否则 null
+asNoteFile(abstract): TFile | null         // 过滤掉文件夹
+resolveUriFile(rawPath): Promise<TFile | null>  // URI 路径 → 笔记（库内/库外）
+resolveNoteFile(path, timeoutMs?): Promise<TFile | null>  // 库内相对路径，带索引轮询
 rawExecutable(): string      // 用户配置的值，未经 CLI 入口纠正
 executable(): string         // 实际要启动的值，已过 normalizeExecutable 纠正
 cursorOf(editor): CursorPosition | undefined  // Obsidian 0-based 光标 → 1-based 行列

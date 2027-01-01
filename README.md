@@ -10,7 +10,7 @@ Open the current Obsidian note in VS Code with one command: open the active file
 
 - Open the **current file** in VS Code, landing on the same line and column as your Obsidian cursor
 - Open the **entire vault folder** in VS Code
-- The other direction: let VS Code open a note here on the **same line and column** through `obsidian://open-in-vscode`
+- The other direction: let VS Code open a note here on the **same line and column** through `obsidian://open-in-vscode` — works for files inside the vault and for files outside it
 - Available from the command palette, the file explorer context menu, the editor context menu and a ribbon icon
 - Detects the editor automatically on Windows, macOS and Linux
 - The editor executable can be overridden, so `cursor`, `trae`, `zed` and `windsurf` work too
@@ -64,16 +64,16 @@ Cursor jumping needs an editor to read the cursor from, so it applies when you r
 The plugin also registers the `obsidian://open-in-vscode` action. The paired VS Code extension [markdown-open-typora-obsidian](https://github.com/steelan9199/markdown-open-typora-obsidian) calls it to hand a note and its cursor position back to Obsidian:
 
 ```
-obsidian://open-in-vscode?vault=<vault name>&file=<vault-relative path>&line=<line>&col=<column>
+obsidian://open-in-vscode?vault=<vault name>&file=<absolute path>&line=<line>&col=<column>
 ```
 
 | Parameter | Meaning |
 | --- | --- |
-| `vault` | Vault name, URL-encoded. Lets Obsidian route the link to the right vault window |
-| `file` | Note path relative to the vault root, URL-encoded (`path` is accepted as an alias) |
+| `vault` | Vault name, URL-encoded. Obsidian's own URL router uses it to pick the vault window. Required for files outside every vault: without it Obsidian either routes the link to the active vault or shows **Vault not found** |
+| `file` | Absolute path of the file, URL-encoded (a vault-relative path also works). Do **not** rename this to `path`: when a link has `path`, Obsidian's router treats it as "the file must live in some vault" and ignores `vault`, so external files fail with **Vault not found** |
 | `line`, `col` | Optional 1-based cursor position. Missing or invalid values fall back to line 1, column 1; out-of-range values are clamped to the note |
 
-What it does: opens the note in the active tab, switches reading view to editing mode (reading view has no cursor to place), moves the cursor there, scrolls it into view and focuses the window. If the file is not in the vault, a notice tells you instead. The handler only exists while this plugin is installed and enabled in that vault; without it the link does nothing.
+What it does: if the path is inside the vault, the indexed note is opened; if it is outside, Obsidian's external file view is used (requires Obsidian 1.14 or newer), so no copy or symlink is created in the vault and the file does not show up in search or the graph. The note opens in the active tab, reading view is switched to editing mode (reading view has no cursor to place), the cursor moves there and scrolls into view, and the window is focused. If the file cannot be found, a notice tells you instead. The handler only exists while this plugin is installed and enabled in that vault; without it the link does nothing.
 
 ## Settings
 
@@ -208,7 +208,7 @@ MIT
 
 - 在 VS Code 中打开**当前文件**，并直接定位到 Obsidian 光标所在的行和列
 - 用 VS Code 打开**整个库文件夹**
-- 反方向：让 VS Code 通过 `obsidian://open-in-vscode` 在 Obsidian 里打开笔记并落到**同一行同一列**
+- 反方向：让 VS Code 通过 `obsidian://open-in-vscode` 在 Obsidian 里打开笔记并落到**同一行同一列**，库内和库外的文件都支持
 - 命令面板、文件树右键菜单、编辑器右键菜单、左侧栏图标均可触发
 - 自动探测本机编辑器路径（Windows / macOS / Linux）
 - 命令行路径可自定义，填 `cursor` / `trae` / `zed` / `windsurf` 就能换成别的编辑器
@@ -257,16 +257,16 @@ MIT
 插件同时注册了 `obsidian://open-in-vscode` 动作，配套的 VS Code 扩展 [markdown-open-typora-obsidian](https://github.com/steelan9199/markdown-open-typora-obsidian) 用它把笔记和光标位置交回 Obsidian：
 
 ```
-obsidian://open-in-vscode?vault=<库名>&file=<库内相对路径>&line=<行>&col=<列>
+obsidian://open-in-vscode?vault=<库名>&file=<文件绝对路径>&line=<行>&col=<列>
 ```
 
 | 参数 | 说明 |
 | --- | --- |
-| `vault` | 库名，需要 URL 编码。Obsidian 用它把链接路由到对应的库窗口 |
-| `file` | 相对库根目录的笔记路径，需要 URL 编码（也可以用 `path`） |
+| `vault` | 库名，需要 URL 编码。Obsidian 主进程用它决定把链接交给哪个库窗口。**库外文件必须带**：不带时要么落到当前库，要么弹 **Vault not found** |
+| `file` | 文件绝对路径，需要 URL 编码；库内相对路径也接受。**不要改成 `path`**：链接里一带 `path`，Obsidian 的路由就只按「文件属于哪个库」处理并忽略 `vault`，库外文件必然报 **Vault not found** |
 | `line`、`col` | 可选的 1-based 光标位置。缺失或非法按第 1 行第 1 列处理，超出范围会被夹到笔记范围内 |
 
-具体行为：在当前标签页打开笔记，阅读视图会先切回编辑模式（阅读视图没有光标可放），把光标移过去、滚动到可见并聚焦窗口。文件不在库里时弹提示。这个处理器只在插件于该库中安装并启用时存在，没装时该链接不会有任何反应。
+具体行为：路径在库内就走库索引打开对应笔记；在库外则使用 Obsidian 的外部文件视图（需要 Obsidian 1.14 及以上），不会在库里建副本或软链，也不会出现在搜索和图谱里。笔记在当前标签页打开，阅读视图会先切回编辑模式（阅读视图没有光标可放），把光标移过去、滚动到可见并聚焦窗口。找不到文件时弹提示。这个处理器只在插件于该库中安装并启用时存在，没装时该链接不会有任何反应。
 
 ### 配置
 

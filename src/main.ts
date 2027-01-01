@@ -7,6 +7,7 @@ import {
   Plugin,
   PluginSettingTab,
   Setting,
+  TAbstractFile,
   TFile,
   normalizePath,
 } from "obsidian";
@@ -209,18 +210,24 @@ export default class OpenInVSCodePlugin extends Plugin {
   }
 
   /**
-   * Handles `obsidian://open-in-vscode?vault=<name>&file=<path>&line=<n>&col=<n>`,
-   * sent by the VS Code side (markdown-open-typora-obsidian) to bring the
-   * cursor position back. Line and column are 1-based and optional; without
-   * them the file is simply opened. Obsidian passes already-decoded values.
+   * Handles `obsidian://open-in-vscode?vault=<name>&file=<absolute or vault-relative path>&line=<n>&col=<n>`
+   * (and the `path` alias), sent by the VS Code side
+   * (markdown-open-typora-obsidian) to bring the cursor position back.
+   * Callers must keep the path in `file`, not `path`: Obsidian's URL router
+   * treats `path` as "find a vault containing this file" and ignores `vault`,
+   * so files outside every vault fail with "Vault not found" before reaching
+   * this handler. Line and column are 1-based and optional; without them the
+   * file is simply opened. Obsidian passes already-decoded values.
    */
   async openFromUri(params: ObsidianProtocolData): Promise<void> {
-    const rawPath = params.file ?? params.path ?? "";
-    const notePath = normalizePath(rawPath);
-    const file = rawPath ? await this.resolveNoteFile(notePath) : null;
+    const vaultName = (params.vault ?? "").trim();
+    if (vaultName && vaultName !== this.app.vault.getName()) return;
 
-    if (!(file instanceof TFile)) {
-      new Notice(`Open in VSCode: "${rawPath}" is not in this vault.`);
+    const rawPath = params.path ?? params.file ?? "";
+    const file = await this.resolveUriFile(rawPath);
+
+    if (!file) {
+      new Notice(`Open in VSCode: cannot find "${rawPath}".`);
       return;
     }
 
@@ -249,16 +256,72 @@ export default class OpenInVSCodePlugin extends Plugin {
   }
 
   /**
-   * The VS Code side may create a file inside the vault (a symlink under
-   * external-notes-temp/) and open the URI immediately, before the vault
-   * index has picked the new file up. Poll briefly instead of failing on
-   * the first lookup; give up right away when nothing is on disk either.
+   * Turns a path received over the URI into an openable note, whether it
+   * points inside or outside the vault:
+   * - `file:<absolute path>` — already in Obsidian's external-file form
+   * - an absolute path inside the vault — converted to a vault-relative path
+   * - an absolute path outside the vault — looked up via Obsidian 1.14+'s
+   *   `file:` external file form (no copy, no symlink, no vault pollution)
+   * - anything else — treated as a vault-relative path
+   */
+  async resolveUriFile(rawPath: string): Promise<TFile | null> {
+    const target = (rawPath ?? "").trim();
+    if (!target) return null;
+
+    if (/^file:/i.test(target)) {
+      return this.asNoteFile(this.app.vault.getAbstractFileByPath(target));
+    }
+
+    // On Windows nodePath.isAbsolute also accepts forward slashes and UNC paths.
+    const isAbsolute =
+      nodePath.isAbsolute(target) || /^[a-zA-Z]:[\\/]/.test(target);
+    if (!isAbsolute) {
+      return this.resolveNoteFile(normalizePath(target));
+    }
+
+    const relative = this.vaultRelativePath(target);
+    if (relative !== null) {
+      return this.resolveNoteFile(normalizePath(relative));
+    }
+
+    // External files need forward slashes; the original drive letter case is kept.
+    const externalPath = "file:" + target.replace(/\\/g, "/");
+    return this.asNoteFile(this.app.vault.getAbstractFileByPath(externalPath));
+  }
+
+  /**
+   * Returns the vault-relative path for an absolute path inside the vault,
+   * or null when the path is outside it (or the vault path is unknown).
+   */
+  vaultRelativePath(target: string): string | null {
+    const base = this.vaultPath();
+    if (!base) return null;
+    const relative = nodePath.relative(nodePath.resolve(base), nodePath.resolve(target));
+    if (!relative || relative.startsWith("..") || nodePath.isAbsolute(relative)) {
+      return null;
+    }
+    return relative;
+  }
+
+  /**
+   * Obsidian represents files outside the vault as TExternalFile, which
+   * extends TFile; folders have no `extension`, so that is our filter.
+   */
+  asNoteFile(abstract: TAbstractFile | null): TFile | null {
+    if (!abstract || !("extension" in abstract)) return null;
+    return abstract as TFile;
+  }
+
+  /**
+   * Poll briefly for a vault-relative file: the VS Code side may have just
+   * saved a new file and opened the URI before the vault index caught up.
+   * Give up right away when nothing is on disk either.
    */
   async resolveNoteFile(path: string, timeoutMs = 3000): Promise<TFile | null> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
-      const file = this.app.vault.getAbstractFileByPath(path);
-      if (file instanceof TFile) return file;
+      const file = this.asNoteFile(this.app.vault.getAbstractFileByPath(path));
+      if (file) return file;
       if (Date.now() >= deadline) return null;
       try {
         if (!(await this.app.vault.adapter.exists(path))) return null;
@@ -274,7 +337,15 @@ export default class OpenInVSCodePlugin extends Plugin {
     return adapter.getBasePath?.() ?? "";
   }
 
+  /**
+   * Absolute path of a note. Files outside the vault (TExternalFile) know
+   * their real path; vault files are relative to the vault root.
+   */
   absPath(file: TFile): string {
+    const external = file as TFile & { getRealPath?: () => string };
+    if (typeof external.getRealPath === "function") {
+      return nodePath.normalize(external.getRealPath());
+    }
     return nodePath.join(this.vaultPath(), file.path);
   }
 
