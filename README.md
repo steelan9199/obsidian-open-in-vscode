@@ -10,6 +10,7 @@ Open the current Obsidian note in VS Code with one command: open the active file
 
 - Open the **current file** in VS Code, landing on the same line and column as your Obsidian cursor
 - Open the **entire vault folder** in VS Code
+- The other direction: let VS Code open a note here on the **same line and column** through `obsidian://open-in-vscode`
 - Available from the command palette, the file explorer context menu, the editor context menu and a ribbon icon
 - Detects the editor automatically on Windows, macOS and Linux
 - The editor executable can be overridden, so `cursor`, `trae`, `zed` and `windsurf` work too
@@ -57,6 +58,22 @@ Assign hotkeys in Settings → Hotkeys by searching for `VSCode`. Binding the fi
 | Open in VSCode: Open the vault folder | Opens the whole vault as a folder |
 
 Cursor jumping needs an editor to read the cursor from, so it applies when you run the command with a note open, or use the editor context menu or the ribbon icon. Opening from the file explorer has no cursor to read and just opens the file.
+
+### Opening a note from VS Code (URI handler)
+
+The plugin also registers the `obsidian://open-in-vscode` action. The paired VS Code extension [markdown-open-typora-obsidian](https://github.com/steelan9199/markdown-open-typora-obsidian) calls it to hand a note and its cursor position back to Obsidian:
+
+```
+obsidian://open-in-vscode?vault=<vault name>&file=<vault-relative path>&line=<line>&col=<column>
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `vault` | Vault name, URL-encoded. Lets Obsidian route the link to the right vault window |
+| `file` | Note path relative to the vault root, URL-encoded (`path` is accepted as an alias) |
+| `line`, `col` | Optional 1-based cursor position. Missing or invalid values fall back to line 1, column 1; out-of-range values are clamped to the note |
+
+What it does: opens the note in the active tab, switches reading view to editing mode (reading view has no cursor to place), moves the cursor there, scrolls it into view and focuses the window. If the file is not in the vault, a notice tells you instead. The handler only exists while this plugin is installed and enabled in that vault; without it the link does nothing.
 
 ## Settings
 
@@ -191,6 +208,7 @@ MIT
 
 - 在 VS Code 中打开**当前文件**，并直接定位到 Obsidian 光标所在的行和列
 - 用 VS Code 打开**整个库文件夹**
+- 反方向：让 VS Code 通过 `obsidian://open-in-vscode` 在 Obsidian 里打开笔记并落到**同一行同一列**
 - 命令面板、文件树右键菜单、编辑器右键菜单、左侧栏图标均可触发
 - 自动探测本机编辑器路径（Windows / macOS / Linux）
 - 命令行路径可自定义，填 `cursor` / `trae` / `zed` / `windsurf` 就能换成别的编辑器
@@ -233,6 +251,22 @@ MIT
 | 打开整个库文件夹 | 以文件夹方式打开整个库 |
 
 光标定位需要有编辑器才能读到光标，所以在打开笔记的状态下执行命令、或在编辑器右键菜单 / 左侧栏图标触发时生效；从文件树右键打开时不带光标，只打开文件。
+
+### 从 VS Code 打开笔记（URI 处理器）
+
+插件同时注册了 `obsidian://open-in-vscode` 动作，配套的 VS Code 扩展 [markdown-open-typora-obsidian](https://github.com/steelan9199/markdown-open-typora-obsidian) 用它把笔记和光标位置交回 Obsidian：
+
+```
+obsidian://open-in-vscode?vault=<库名>&file=<库内相对路径>&line=<行>&col=<列>
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `vault` | 库名，需要 URL 编码。Obsidian 用它把链接路由到对应的库窗口 |
+| `file` | 相对库根目录的笔记路径，需要 URL 编码（也可以用 `path`） |
+| `line`、`col` | 可选的 1-based 光标位置。缺失或非法按第 1 行第 1 列处理，超出范围会被夹到笔记范围内 |
+
+具体行为：在当前标签页打开笔记，阅读视图会先切回编辑模式（阅读视图没有光标可放），把光标移过去、滚动到可见并聚焦窗口。文件不在库里时弹提示。这个处理器只在插件于该库中安装并启用时存在，没装时该链接不会有任何反应。
 
 ### 配置
 

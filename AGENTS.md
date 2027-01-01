@@ -115,6 +115,10 @@ cp main.js manifest.json "<你的库路径>/.obsidian/plugins/open-in-vscode/"
 
 **一个侧边栏图标**：ribbon icon，图标名 `file-code`。
 
+**一个 URI 协议处理器**（`registerObsidianProtocolHandler`）：action 是 `open-in-vscode`，完整链接形如 `obsidian://open-in-vscode?vault=<库名>&file=<库内相对路径>&line=<行>&col=<列>`，由配套的 VS Code 扩展 `markdown-open-typora-obsidian` 调用，把光标位置从 VS Code 带回 Obsidian。处理逻辑在 `openFromUri()`。
+
+注意：Obsidian 交给回调的 `params` 已经 URL 解码，不要再 `decodeURIComponent`；`line` / `col` 是 1-based，转成 Obsidian 的 0-based 后再夹到合法范围；阅读视图没有光标，要先 `setViewState` 把 `mode` 设成 `source` 再 `setCursor` + `scrollIntoView` + `focus`。
+
 ### 核心方法
 
 ```ts
@@ -124,6 +128,7 @@ rawExecutable(): string      // 用户配置的值，未经 CLI 入口纠正
 executable(): string         // 实际要启动的值，已过 normalizeExecutable 纠正
 cursorOf(editor): CursorPosition | undefined  // Obsidian 0-based 光标 → 1-based 行列
 activeCursor(): CursorPosition | undefined    // 当前 Markdown 编辑器的光标，没有则为 undefined
+openFromUri(params): Promise<void>            // 处理 obsidian://open-in-vscode，打开文件并落光标
 launch(target, cursor?): void       // 拼命令行并 spawn，detached + unref；有 cursor 时传 -g
 verifyExecutable(exe): Promise<string | null>  // 解析配置值实际指向哪
 ```

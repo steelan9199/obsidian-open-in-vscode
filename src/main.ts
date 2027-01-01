@@ -1,4 +1,15 @@
-import { App, Editor, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
+import {
+  App,
+  Editor,
+  MarkdownView,
+  Notice,
+  ObsidianProtocolData,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  TFile,
+  normalizePath,
+} from "obsidian";
 import { exec, spawn } from "child_process";
 import * as nodePath from "path";
 import * as fs from "fs";
@@ -123,6 +134,16 @@ function normalizeExecutable(exe: string): string {
   return exe;
 }
 
+/** Parses a 1-based line/column from a URI parameter, defaulting to 1. */
+function parseCoordinate(value: string | undefined): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
 export default class OpenInVSCodePlugin extends Plugin {
   settings: OpenInVSCodeSettings = { ...DEFAULT_SETTINGS };
 
@@ -180,7 +201,52 @@ export default class OpenInVSCodePlugin extends Plugin {
       void this.launch(this.absPath(file), this.activeCursor());
     });
 
+    this.registerObsidianProtocolHandler("open-in-vscode", (params) => {
+      void this.openFromUri(params);
+    });
+
     this.addSettingTab(new OpenInVSCodeSettingTab(this.app, this));
+  }
+
+  /**
+   * Handles `obsidian://open-in-vscode?vault=<name>&file=<path>&line=<n>&col=<n>`,
+   * sent by the VS Code side (markdown-open-typora-obsidian) to bring the
+   * cursor position back. Line and column are 1-based and optional; without
+   * them the file is simply opened. Obsidian passes already-decoded values.
+   */
+  async openFromUri(params: ObsidianProtocolData): Promise<void> {
+    const rawPath = params.file ?? params.path ?? "";
+    const file = rawPath
+      ? this.app.vault.getAbstractFileByPath(normalizePath(rawPath))
+      : null;
+
+    if (!(file instanceof TFile)) {
+      new Notice(`Open in VSCode: "${rawPath}" is not in this vault.`);
+      return;
+    }
+
+    const line = parseCoordinate(params.line);
+    const column = parseCoordinate(params.col);
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(file);
+
+    // Reading view has no editor cursor; switch to editing mode first.
+    if (leaf.view instanceof MarkdownView && leaf.view.getMode() === "preview") {
+      await leaf.setViewState({
+        type: "markdown",
+        state: { ...leaf.view.getState(), mode: "source" },
+      });
+    }
+    if (!(leaf.view instanceof MarkdownView)) return;
+
+    const editor = leaf.view.editor;
+    const lineIndex = clamp(line - 1, 0, Math.max(editor.lineCount() - 1, 0));
+    const ch = clamp(column - 1, 0, editor.getLine(lineIndex).length);
+    const position = { line: lineIndex, ch };
+    editor.setCursor(position);
+    editor.scrollIntoView({ from: position, to: position }, true);
+    editor.focus();
+    await this.app.workspace.revealLeaf(leaf);
   }
 
   vaultPath(): string {
